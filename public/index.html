@@ -13,11 +13,23 @@
       // Importing it registers <courier-inbox>. jsDelivr's +esm build needs no bundler.
       import { Courier } from "https://cdn.jsdelivr.net/npm/@trycourier/courier-ui-inbox@2.7.4/+esm";
 
-      const response = await fetch("/courier/token");
-      if (!response.ok) throw new Error(`GET /courier/token returned ${response.status}`);
-      const { userId, token } = await response.json();
+      try {
+        const response = await fetch("/courier/token");
+        if (!response.ok) {
+          const { error } = await response.json().catch(() => ({}));
+          throw new Error(`GET /courier/token returned ${response.status}${error ? `: ${error}` : "."}`);
+        }
+        const { userId, token } = await response.json();
 
-      Courier.shared.signIn({ userId, jwt: token });
+        Courier.shared.signIn({ userId, jwt: token });
+      } catch (error) {
+        // Without a token the inbox shows its loading state forever, so say why instead.
+        console.error(error);
+        const message = document.createElement("p");
+        message.setAttribute("role", "alert");
+        message.textContent = `Notifications didn't load. ${error.message}`;
+        document.querySelector("courier-inbox").replaceWith(message);
+      }
     </script>
   </body>
 </html>
